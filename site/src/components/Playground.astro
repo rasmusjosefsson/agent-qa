@@ -1,0 +1,464 @@
+---
+import PlaygroundEvidence from './PlaygroundEvidence.astro'
+import { readFileSync } from 'node:fs'
+const assets = import.meta.env.BASE_URL.replace(/\/$/, '') + '/playground/'
+const shopAddress = 'daybreak.example/shop'
+const scenario = JSON.parse(readFileSync('public/playground/scenario.json', 'utf8'))
+// The mini app demonstrates the four authored steps. The CLI adds two environment checks.
+const [open, add, submit, check] = scenario.steps
+const commands = [
+  'agent-qa start "' + scenario.intent + '"',
+  ...scenario.steps.slice(0, 4).flatMap(({id, kind, ...draft}) =>
+    ['run-step', 'record-step'].map(verb => `agent-qa ${verb} ${kind} '${JSON.stringify(draft)}'`)
+  ),
+  'agent-qa flush',
+  'agent-qa replay ' + scenario.id,
+]
+const labels = [open.intent, add.on.name, submit.on.name, check.claim.subject.element.name]
+---
+<section id="playground" aria-labelledby="pg-title">
+  <small>INTERACTIVE PLAYGROUND</small>
+  <h2 id="pg-title">Can you break checkout?</h2>
+  <p>Ask Claude Code to test checkout once. Then change the shop and replay the test without AI.</p>
+  <div class="shell">
+    <div class="terminal">
+      <div class="identity">
+        <svg width="58" height="40" viewBox="0 0 17 11" fill="#da7c59" aria-hidden="true">
+          <path fill-rule="evenodd" d="M2 0H15V4H17V6H15V11H14V9H13V11H12V9H5V11H4V9H3V11H2V6H0V4H2ZM4 2V4H5V2ZM12 2V4H13V2Z"/>
+        </svg>
+        <div><b>Claude Code</b><br/>~/daybreak-coffee</div>
+        <span id="session-state">Simulation</span>
+      </div>
+      <div class="prompt">
+        <span aria-hidden="true">❯</span>
+        <div>Use agent-qa to test checkout on Daybreak Coffee ({shopAddress}). Buy one bag of Morning Blend, verify the order confirmation and save the test for replay.</div>
+        <button id="send">Send to Claude ↵</button>
+      </div>
+      <div id="reply" data-scenario={scenario.id} hidden>
+        <div><b id="speaker">Claude</b> <span id="response"></span></div>
+        <code id="tool"></code>
+      </div>
+    </div>
+    <div id="handoff" hidden>
+      <svg width="20" height="46" viewBox="0 0 20 46" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path pathLength="1" d="M10 0v42m-7-7 7 8 7-8"/>
+      </svg>
+      <code>scenario.json</code>
+    </div>
+    <div class="workspace">
+      <div id="runner" hidden>
+        <div class="runner-title">
+          <strong>agent-qa replay</strong>
+          <span>No AI agent running</span>
+        </div>
+        <p>agent-qa reads the saved steps from <code>scenario.json</code> and runs them in the browser. No prompt or model call is needed.</p>
+        <code id="replay-command"></code>
+      </div>
+    <div class="split">
+      <div class="browser">
+        <div class="bar"><span aria-hidden="true">● ● ●</span> {shopAddress}</div>
+        <div class="viewport">
+          <iframe title="Sample coffee shop" src={assets+'shop.html'} inert></iframe>
+          <svg id="pointer" aria-hidden="true" viewBox="0 0 30 34" width="30" height="34" hidden>
+            <path d="M3 2L26 19L16 20L11 30Z" fill="#6249ef" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="top"><strong id="phase">Ready to record</strong><button id="restart">Reset</button></div>
+        <ol>{labels.map((text, i) => <li><i>{i+1}</i><span>{text}</span></li>)}</ol>
+        <div class="controls">
+          <p id="feedback" role="status">Send the prompt above to see Claude use agent-qa. This simulation runs locally in your browser.</p>
+          <div id="comparison" hidden>
+            <div class="changes">
+              <div><small>Before</small><span id="before"></span></div>
+              <div><small>After</small><span id="after"></span></div>
+            </div>
+            <button id="inspect" aria-haspopup="dialog">Compare screenshots &amp; JSON ↗</button>
+          </div>
+          <label hidden>Shop version
+            <select id="version">
+              <option value="original">Original shop</option>
+              <option value="rename">Rename Checkout → Place order</option>
+              <option value="broken">Break payment</option>
+            </select>
+          </label>
+          <button id="action" hidden>Replay</button>
+        </div>
+      </div>
+    </div>
+    <PlaygroundEvidence assets={assets} />
+    </div>
+  </div>
+  <dialog id="compare-shop" aria-labelledby="compare-title" data-assets={assets}>
+    <form method="dialog"><strong id="compare-title">Shop screenshots</strong><button aria-label="Close comparison">×</button></form>
+    <iframe title="Before and after screenshots"></iframe>
+    <div class="structure">
+      <strong id="diff-caption"></strong>
+      <div class="json-pair">
+        <div><small>Before</small><pre id="old-json"></pre></div>
+        <div><small>After</small><pre id="new-json"></pre></div>
+      </div>
+    </div>
+  </dialog>
+  <details>
+    <summary>How the simulation works and which commands to use</summary>
+    <p>The playground acts out four steps from an agent-qa recording. The prompt, changes and proposed repair are scripted. No AI service runs here. These files come from a real CLI session on the original shop, including two extra checks for the URL and page errors.</p>
+    <p>These example commands show how the agent drives each step with <code>run-step</code>, saves it with <code>record-step</code>, then writes the scenario with <code>flush</code>. The local URL and scenario ID belong to this recording.</p>
+    <pre>{commands.join('\n')}</pre>
+  </details>
+</section>
+<script>
+  const root = document.querySelector<HTMLElement>('#playground')!
+  const frame = root.querySelector('iframe')!
+  const shop = frame.src
+  const pointer = root.querySelector<SVGElement>('#pointer')!
+  const rows = [...root.querySelectorAll('li')]
+  const labels = rows.map(row => row.querySelector('span')!.textContent!)
+  const action = root.querySelector<HTMLButtonElement>('#action')!
+  const send = root.querySelector<HTMLButtonElement>('#send')!
+  const reply = root.querySelector<HTMLElement>('#reply')!
+  const shell = root.querySelector<HTMLElement>('.shell')!
+  const runner = root.querySelector<HTMLElement>('#runner')!
+  const handoff = root.querySelector<HTMLElement>('#handoff')!
+  const command = root.querySelector('#replay-command')!
+  const sessionState = root.querySelector('#session-state')!
+  function showRunner(enabled: boolean) {
+    shell.classList.toggle('saved', enabled)
+    runner.hidden = handoff.hidden = !enabled
+    sessionState.textContent = enabled ? 'Simulation · Finished' : 'Simulation'
+    command.textContent = '$ agent-qa replay ' + reply.dataset.scenario
+  }
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  async function separateReplay() {
+    const workspace = root.querySelector<HTMLElement>('.workspace')!
+    const terminal = root.querySelector<HTMLElement>('.terminal')!
+    pointer.setAttribute('hidden', '')
+    showRunner(true)
+    if (!reducedMotion.matches) {
+      // Keep the live shop mounted. Open the gap first, then reveal the CLI.
+      const gap = workspace.getBoundingClientRect().top - terminal.getBoundingClientRect().bottom
+      const easing = 'cubic-bezier(.22,.75,.22,1)'
+      workspace.animate([
+        { transform: 'translateY(-'+gap+'px)', borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+        { transform: 'translateY(0)' }
+      ], {duration: 650, easing})
+      terminal.animate([
+        {borderBottomLeftRadius: 0, borderBottomRightRadius: 0}, {}
+      ], {duration: 420, easing})
+      handoff.querySelector('path')!.animate([
+        {strokeDasharray: '1', strokeDashoffset: '1'},
+        {strokeDasharray: '1', strokeDashoffset: '0'}
+      ], {duration: 460, delay: 240, fill: 'backwards'})
+      handoff.querySelector('code')!.animate([
+        {opacity: 0, transform: 'translateY(-12px)'},
+        {opacity: 1, transform: 'translateY(0)'}
+      ], {duration: 400, delay: 330, easing, fill: 'backwards'})
+      await runner.animate([
+        {height: '0px', paddingBlock: '0px', opacity: 0},
+        {height: runner.offsetHeight+'px', opacity: 1}
+      ], {duration: 580, delay: 590, easing, fill: 'backwards'}).finished
+    }
+    handoff.scrollIntoView({block:'start', behavior:reducedMotion.matches?'instant':'smooth'})
+  }
+
+  const response = root.querySelector('#response')!
+  const tool = root.querySelector('#tool')!
+  const initialFeedback = root.querySelector('#feedback')!.textContent!
+  const restart = root.querySelector<HTMLButtonElement>('#restart')!
+  const version = root.querySelector('select')!
+  const selector = root.querySelector('label')!
+  const phase = root.querySelector('#phase')!
+  const feedback = root.querySelector('#feedback')!
+  const pause = (ms:number) => new Promise(resolve => setTimeout(resolve, ms))
+  const comparison = root.querySelector<HTMLElement>('#comparison')!
+  const viewer = root.querySelector<HTMLDialogElement>('#compare-shop')!
+  const inspect = root.querySelector<HTMLButtonElement>('#inspect')!
+  inspect.onclick = () => {
+    const assets = viewer.dataset.assets!
+    const cart = comparison.dataset.kind === 'cart'
+    const params = new URLSearchParams({
+      b: assets + (cart ? 'cart-original.png' : 'order-original.png'),
+      c: assets + (cart ? 'cart-rename.png' : 'order-broken.png'),
+      mode: 'side',
+    })
+    root.querySelector('#compare-title')!.textContent = cart ? 'Checkout button' : 'Order confirmation'
+    viewer.querySelector('iframe')!.src = assets + '../diff-viewer.html?' + params
+    viewer.showModal()
+  }
+  viewer.onclick = event => { if (event.target === viewer) viewer.close() }
+
+  function showChange(kind: 'cart' | 'order', before: string, after: string) {
+    // A locator proposal and an observed failed assertion are different things.
+    const cart = kind === 'cart'
+    root.querySelector('#diff-caption')!.textContent = cart
+      ? 'Button locator · steps[2].on'
+      : 'Observed result · confirmation check unchanged'
+    const oldValue = {role: cart ? 'button' : 'status', name: before}
+    const newValue = {role: cart ? 'button' : 'alert', name: after}
+    for (const [id, value] of [['old-json',oldValue],['new-json',newValue]] as const) {
+      const pre = root.querySelector('#'+id)!
+      pre.replaceChildren()
+      const lines = JSON.stringify(value, null, 2).split('\n')
+      lines.forEach((text, index) => {
+        const line = document.createElement('span')
+        if (index === 2 || (index === 1 && oldValue.role !== newValue.role)) line.className='changed'
+        line.textContent = text + '\n'
+        pre.append(line)
+      })
+    }
+    comparison.dataset.kind = kind
+    comparison.querySelector('#before')!.textContent = before
+    comparison.querySelector('#after')!.textContent = after
+    comparison.hidden = false
+
+  }
+
+  let recorded = false
+  let repair = false
+  let target = labels[2]
+
+  function message(title:string, text:string, next:string) {
+    phase.textContent = title
+    feedback.textContent = text
+    action.textContent = next === 'Replay' ? 'Replay without AI' : next
+  }
+
+  function clearSteps() {
+    comparison.hidden = true
+    rows.forEach((row,i) => {
+      row.classList.remove('passed', 'active', 'failed')
+      row.querySelector('i')!.textContent = String(i+1)
+      row.querySelector('span')!.textContent = i===2 ? target : labels[i]
+    })
+  }
+
+  function selectVersion() {
+    repair = false
+    target = labels[2]
+    clearSteps()
+    frame.src = shop + '?version=' + version.value
+    message('Ready to replay', 'Run the saved steps against this shop version. No new prompt needed.', 'Replay')
+  }
+  version.onchange = selectVersion
+  restart.onclick = () => {
+    recorded = false
+    showRunner(false)
+    version.value = 'original'
+    selectVersion()
+    selector.hidden = true
+    send.hidden = false
+    reply.hidden = action.hidden = true
+    message('Ready to record', initialFeedback, 'Replay')
+  }
+
+  async function run() {
+    const healing = repair
+    if (healing) target = 'Place order'
+    repair = false
+    clearSteps()
+    message(healing ? 'Testing the repair' : recorded ? 'Replaying' : 'Claude is recording', '', 'Running…')
+    if (!recorded) {
+      send.hidden = true
+      reply.hidden = false
+      response.textContent = 'I’ll open Daybreak Coffee, place the order and save the confirmation check with agent-qa.'
+      tool.textContent = '● Bash(agent-qa start "Buy one bag of Morning Blend and verify the order")'
+      feedback.textContent = 'Claude starts a recording. The browser opens next.'
+      await pause(1500)
+    }
+    const steps = [labels[0], labels[1], target, labels[3]]
+    for (const [i,row] of rows.entries()) {
+      row.classList.add('active')
+      if (recorded) {
+        feedback.textContent = i===0 ? 'agent-qa opens a fresh shop from the saved test.' : i===3 ? 'Checking for “'+steps[i]+'”.' : 'Finding the saved button “'+steps[i]+'”.'
+      } else {
+        const observation = [
+          'Opening the shop to find Morning Blend.',
+          'I found Morning Blend for $18. I’ll click “Add to cart”.',
+          'The cart shows one bag. I’ll click “Checkout”.',
+          'I see “Order confirmed”. I’ll save that as the expected result.',
+        ][i]
+        response.textContent = observation
+        feedback.textContent = [
+          'The test starts in a fresh browser session.',
+          'The agent selects the button by name, so it can move on the page.',
+          'The cart now contains one bag. The checkout button is ready.',
+          'The test will fail if the order confirmation disappears.',
+        ][i]
+        tool.textContent = '● Bash(agent-qa run-step ' + (i===3 ? 'check' : 'do') + ' …)  ·  ' + steps[i]
+        await pause(600)
+      }
+      if (i===0) {
+        await new Promise<void>((resolve,reject) => {
+          const timer = setTimeout(()=>reject(new Error('Shop load timed out')),8000)
+          frame.onload = () => {clearTimeout(timer); resolve()}
+          frame.src = shop + '?version=' + version.value
+        })
+        await pause(650)
+      } else {
+        const doc = frame.contentDocument!
+        const element = i===3 ? doc.querySelector<HTMLElement>('[role=status]') :
+          [...doc.querySelectorAll('button')].find(button=>button.textContent===steps[i])
+        if (!element || !element.offsetWidth || element.textContent!==steps[i]) {
+          row.classList.replace('active', 'failed')
+          row.querySelector('i')!.textContent = '×'
+          repair = i===2 && doc.querySelector('button')?.textContent==='Place order'
+          if (repair) {
+            showChange('cart', steps[i], doc.querySelector('button')!.textContent!)
+            message('Button renamed', 'Update the button name in step 3? The “Order confirmed” check stays unchanged.', 'Accept fix & replay')
+          } else if (i===3) {
+            showChange('order', steps[i], doc.querySelector('[role=alert]')?.textContent || 'No confirmation')
+            message('Regression caught', 'The payment failed. Changing the expected result would hide the bug. Restore the original shop to retry.', 'Replay')
+          } else throw new Error('Unexpected shop state')
+          return
+        }
+        const rect = element.getBoundingClientRect()
+        pointer.removeAttribute('hidden')
+        await pause(60)
+        pointer.style.transform = 'translate('+(rect.x+rect.width/2)+'px,'+(rect.y+rect.height/2)+'px)'
+        await pause(670)
+        element.style.outline = '3px solid #9277ff'
+        if(i!==3) element.click()
+        await pause(440)
+        element.style.outline = ''
+      }
+      if (!recorded) {
+        tool.textContent = '● Bash(agent-qa record-step ' + (i===3 ? 'check' : 'do') + ' …)  ·  ' + steps[i]
+        feedback.textContent = 'agent-qa saves ' + (i===0 ? 'the shop URL.' : i===3 ? 'the confirmation check.' : 'the button by role and name, “'+steps[i]+'”.')
+        await pause(1000)
+      }
+      row.classList.replace('active', 'passed')
+      row.querySelector('i')!.textContent='✓'
+    }
+    selector.hidden=false
+    if (!recorded) {
+      response.textContent = 'Order confirmed. I saved the test in scenario.json. My part is done.'
+      tool.textContent = '✓ Bash(agent-qa flush)  ·  scenario.json'
+      action.hidden = false
+      await separateReplay()
+      message('4 steps saved', 'Claude is done. Replay with agent-qa alone, or rename the checkout button first.', 'Replay without AI')
+    }
+    else if (healing) {
+      showChange('cart', labels[2], target)
+      message('Repair verified', 'The renamed button worked. The original confirmation check passed.', 'Replay')
+    }
+    else message('Replay passed', 'Same steps, same confirmation. Change the shop version to try a regression.', 'Replay')
+    recorded=true
+  }
+
+  send.onclick = action.onclick = async () => {
+    action.disabled = restart.disabled = version.disabled = true
+    const pane = root.querySelector('.browser')!
+    const focusArea = recorded ? runner : shell
+    if (!recorded || focusArea.getBoundingClientRect().top < 64 || pane.getBoundingClientRect().bottom > innerHeight) focusArea.scrollIntoView({block:'start', behavior:reducedMotion.matches?'instant':'smooth'})
+    try { await run() }
+    catch {
+      send.hidden = recorded
+      message('Shop unavailable', 'Reset the playground and try again.', 'Replay')
+    }
+    finally {
+      pointer.setAttribute('hidden','')
+      pointer.style.transform=''
+      action.disabled = restart.disabled = version.disabled = false
+    }
+  }
+</script>
+<style>
+  section{width:min(1010px,100% - 32px);margin:40px auto 90px;scroll-margin-top:90px}
+  small,.terminal,.bar,i{font-family:var(--aqa-font-mono)}
+  small{color:var(--aqa-brand);letter-spacing:.1em;font-weight:650}
+  h2{font-size:clamp(30px,4vw,46px);margin:8px 0}
+  p,details,.bar,.top button,label{color:var(--aqa-muted-fg)}
+  .shell{overflow-anchor:none;scroll-margin-top:74px;margin:24px 0 14px}
+  .shell:not(.saved),.saved .workspace,.saved .terminal{border:1px solid var(--aqa-border-strong);background:var(--aqa-card);border-radius:18px;overflow:hidden}
+  .shell.saved .terminal{background:#151515}
+  #handoff:not([hidden]){display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0;scroll-margin-top:160px;color:var(--aqa-muted-fg);font-size:13px}
+  #handoff svg{color:var(--aqa-brand)}
+  .saved .workspace{border-color:color-mix(in oklab,var(--aqa-success) 45%,var(--aqa-border))}
+  #runner{overflow:hidden;scroll-margin-top:74px;padding:20px 24px;border-bottom:1px solid var(--aqa-border-strong);background:color-mix(in oklab,var(--aqa-success) 6%,var(--aqa-card))}
+  .runner-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .runner-title strong{font:650 18px var(--aqa-font-mono)}
+  .runner-title span{font-size:12px;padding:4px 10px;border:1px solid currentColor;border-radius:20px;color:var(--aqa-success)}
+  #runner p{margin:8px 0;font-size:14px}
+  #replay-command{display:block;color:var(--aqa-muted-fg);font-size:12px;overflow-wrap:anywhere}
+  .terminal{background:#151515;color:#d9d9d9;font-size:14px;line-height:1.55;border-bottom:1px solid #373737}
+  .identity,.prompt,.top{display:flex;align-items:center;gap:14px}
+  .identity{padding:18px 24px;color:#a6a6a6;font-size:13px}
+  .identity b{font-size:16px;color:#d0d5d7}
+  .identity span{margin-left:auto;border:1px solid #525252;border-radius:20px;padding:3px 10px;font-size:12px}
+  .prompt{padding:15px 24px;border-block:1px solid #666}
+  .prompt span{color:#da7c59;font-weight:700;font-size:19px;align-self:flex-start}
+  #send{flex-shrink:0;border-radius:6px;padding:10px 15px;background:#eca080;color:#26160f;font-weight:650}
+  #send:hover{background:#ffbb99}
+  #reply{padding:14px 24px;font-size:13px}
+  #reply b{color:#eca080}
+  #tool{overflow-wrap:anywhere;display:block;color:#9bd6ae;margin-top:6px}
+  pre{background:#151515;color:#d9d9d9;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;font-size:13px}
+  .split{display:grid;grid-template-columns:58% 42%}
+  .browser{scroll-margin-top:74px;margin:22px 0 22px 22px;align-self:center;overflow:hidden;border:1px solid var(--aqa-border-strong);border-radius:12px}
+  .bar{background:var(--aqa-muted);font-size:12px;padding:12px 16px}
+  .bar span{margin-right:12px;opacity:.65;font-size:10px}
+  .viewport{position:relative}
+  iframe{width:100%;height:390px;border:0;display:block;background:#fcfaf5}
+  #pointer{position:absolute;left:0;top:0;transition:transform .55s;filter:drop-shadow(0 2px 3px #0004)}
+  [hidden]{display:none}
+  .panel{padding:24px 30px;display:flex;flex-direction:column}
+  .top{justify-content:space-between;font-size:18px}
+  button,select{cursor:pointer;background:none;color:inherit;font:inherit;border:0}
+  .top button,summary,label,.controls p{font-size:14px}
+  ol{padding:0;list-style:none;margin:16px 0}
+  li{display:flex;gap:12px;align-items:center;font-size:15px;padding:6px 0}
+  i{font-style:normal;font-size:12px;width:25px;height:25px;border:1px solid var(--aqa-border-strong);border-radius:50%;display:grid;place-items:center}
+  .passed i{color:var(--aqa-success);border-color:currentColor}
+  .active i{background:var(--aqa-brand);color:white}
+  .failed{color:var(--aqa-destructive)}
+  .controls{margin-top:auto}
+  .changes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 6px}
+  .changes div{border:1px solid var(--aqa-border-strong);padding:10px;border-radius:8px;font-size:14px}
+  .changes small{display:block;color:var(--aqa-muted-fg);margin-bottom:4px}
+  #comparison[data-kind=order] #after{color:var(--aqa-destructive)}
+  #inspect{font-size:14px;text-decoration:underline;padding:4px 0}
+  #compare-shop{padding:0;width:min(1180px,96vw);max-width:96vw;border:1px solid var(--aqa-border-strong);border-radius:14px;background:var(--aqa-card);color:var(--aqa-fg)}
+  #compare-shop::backdrop{background:#050611b8}
+  #compare-shop form{display:flex;align-items:center;justify-content:space-between;padding:8px 18px}
+  #compare-shop button{font-size:24px}
+  #compare-shop iframe{height:min(55dvh,490px);background:#0d1117}
+  .structure{padding:14px 18px;font-size:14px}
+  .json-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+  .json-pair small{color:var(--aqa-muted-fg)}
+  .json-pair pre{padding:10px;margin:4px 0 0;line-height:1.55}
+  #old-json :global(.changed){background:#52252d;color:#ffc2cb}
+  #new-json :global(.changed){background:#163d34;color:#b1f5ce}
+  @media(max-width:640px){
+    .json-pair{grid-template-columns:1fr}
+    .json-pair pre{font-size:12px}
+  }
+  label:not([hidden]){display:block;margin-top:12px}
+  select,#action:not([hidden]){display:block;width:100%;padding:11px;border-radius:8px}
+  select{margin-top:5px;color:var(--aqa-fg);background:var(--aqa-muted);border:1px solid var(--aqa-border-strong)}
+  #action{background:#5846dc;color:white;font-weight:600;margin-top:16px}
+  #action:hover{background:#4637bb}
+  :disabled{opacity:.7;cursor:wait}
+  summary{cursor:pointer}
+  details p{font-size:15px;max-width:76ch;margin:12px 0}
+  @media(max-width:760px){
+    iframe{height:262px} .split{display:block}.browser{margin:10px}.panel,.prompt{padding:14px}
+    #runner,.identity,#reply{padding:12px 14px}
+    .runner-title strong{font-size:14px}
+    .runner-title span{font-size:11px;padding:3px 6px}
+    #handoff:not([hidden]){scroll-margin-top:100px}
+    .identity{gap:9px;min-height:78px}
+    .identity svg{width:42px}
+    .identity span{max-width:92px;text-align:center;padding:3px 6px;font-size:11px}
+    .identity div{font-size:11px}
+    .identity b{font-size:14px}
+    .prompt{flex-wrap:wrap;gap:8px;font-size:13px}
+    .prompt div{flex:1 1 85%}
+    #send{margin-left:20px}
+    .bar{padding:6px 12px}
+    ol{display:grid;grid-template-columns:1fr 1fr;margin:8px 0}
+    li{font-size:13px;gap:5px}i{flex-shrink:0}
+    .controls p{font-size:13px}
+  }
+  @media(prefers-reduced-motion:reduce){#pointer{transition:none}}
+</style>

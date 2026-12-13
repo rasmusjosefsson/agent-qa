@@ -1,0 +1,86 @@
+---
+import { readFileSync } from 'node:fs'
+
+const { assets } = Astro.props
+const read = (file: string) => readFileSync('public/playground/' + file, 'utf8').trim()
+const scenario = read('scenario.json')
+const log = read('events.jsonl')
+const results = log.split('\n').map(line => JSON.parse(line)).filter(event => event.status !== 'running')
+const files = [
+  { title: 'Recorded scenario', file: 'scenario.json', type: 'JSON' },
+  { title: 'Replay log', file: 'events.jsonl', type: 'JSONL' },
+  { title: 'Confirmation screenshot', file: 'confirmed.png', type: 'PNG' },
+]
+---
+<div class="evidence" id="evidence">
+  <strong>Inspect the original CLI run</strong>
+  <div class="files">
+    {files.map(({ title, file, type }, index) => (
+      <div>
+        <button class="preview" aria-haspopup="dialog" aria-controls={'artifact-'+index}>
+          <span>{type}</span>{title}
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M6 3l5 5-5 5"/>
+          </svg>
+        </button>
+        <dialog id={'artifact-'+index} aria-labelledby={'title-'+index}>
+          <header>
+            <div><b id={'title-'+index}>{title}</b><small>Original shop · {file}</small></div>
+            <a href={assets+file} download aria-label={'Download '+title.toLowerCase()}>Download</a>
+            <form method="dialog"><button aria-label="Close preview">×</button></form>
+          </header>
+          <div class="content">
+            {type === 'JSON' && <pre>{scenario}</pre>}
+            {type === 'JSONL' && <>
+              {results.map(event => (
+                <div class="result">
+                  <code>{event.id}</code>
+                  <span>{event.intent}</span>
+                  <code>{event.ms} ms</code>
+                  <b>{event.status}</b>
+                </div>
+              ))}
+              <details><summary>Raw replay events</summary><pre>{log}</pre></details>
+            </>}
+            {type === 'PNG' && <img loading="lazy" src={assets+file} alt="Daybreak Coffee showing Order confirmed after checkout with an empty cart."/>}
+          </div>
+        </dialog>
+      </div>
+    ))}
+  </div>
+</div>
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('#evidence .preview')) {
+    const dialog = button.nextElementSibling as HTMLDialogElement
+    button.onclick = () => dialog.showModal()
+    dialog.onclick = event => {
+      if (event.target === dialog) dialog.close()
+    }
+  }
+</script>
+<style>
+  .evidence{padding:18px 22px 22px;border-top:1px solid var(--aqa-border);font-size:14px;scroll-margin-top:85px}
+  .files{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  button{font:inherit;cursor:pointer;background:var(--aqa-muted);color:inherit;border:1px solid var(--aqa-border-strong);border-radius:8px}
+  button:hover{border-color:var(--aqa-brand)}
+  .preview,header,.result{display:flex;align-items:center;gap:12px}
+  .preview{padding:13px;width:100%;height:100%;text-align:left}
+  .preview span{font:600 11px var(--aqa-font-mono);color:var(--aqa-brand)}
+  svg{margin-left:auto;flex:none}
+  dialog{width:min(920px,94vw);padding:0;border-radius:14px;border:1px solid var(--aqa-border-strong);background:var(--aqa-card);color:var(--aqa-fg)}
+  dialog::backdrop{background:#050611b8}
+  header{padding:16px;border-bottom:1px solid var(--aqa-border)}
+  small{display:block;color:var(--aqa-muted-fg)}
+  header button{font-size:21px;width:32px;height:32px;line-height:1}
+  a{margin-left:auto;text-decoration:underline}
+  .content{max-height:68dvh;overflow:auto;overscroll-behavior:contain}
+  img{display:block;width:100%}
+  pre{margin:0;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+  .result{padding:14px;border-bottom:1px solid var(--aqa-border);font-size:13px}
+  .result span{overflow-wrap:anywhere}
+  .result code{white-space:nowrap;color:var(--aqa-muted-fg)}
+  .result code:last-of-type{margin-left:auto}
+  .result b{color:var(--aqa-success);text-transform:uppercase}
+  summary{cursor:pointer;padding:14px}
+  @media(max-width:850px){.files{grid-template-columns:1fr}.evidence{padding:14px}.result{gap:7px}}
+</style>

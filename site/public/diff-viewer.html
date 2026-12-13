@@ -10,6 +10,7 @@
     d   diff-map image URL (optional — enables "diff" + "blend" modes)
         or, with dom=1, a unified-diff text URL used when b/c are absent
     dom 1  ARIA snapshot mode: side-by-side / unified line diff of b vs c
+    mode side for an initial side-by-side comparison (default wipe)
     sid scenario id (label only)
     step step id (label only)
 -->
@@ -92,6 +93,7 @@
     padding: 2px 7px; border-radius: 4px; font-size: 11px; z-index: 5; pointer-events: none;
   }
   .tag.l { left: 8px; } .tag.r { right: 8px; }
+  @media(max-width:640px){ #pair{flex-direction:column} #pair figure{min-height:0} footer{display:none} }
   @keyframes blinkfade { 0%,49% {opacity:0} 50%,100% {opacity:1} }
   #stage.blink #after-clip img { animation: blinkfade 1.1s steps(1,end) infinite; }
   @media (prefers-reduced-motion: reduce) {
@@ -541,8 +543,8 @@ stage.addEventListener('keydown', (e) => {
   }
   else if (k === 'Escape') { scale = 0; apply(); setMode('wipe'); }
 });
-setMode('wipe');
-setWipePos(0.5); // init
+setWipePos(0.5);
+setMode(q.get('mode') === 'side' ? 'side' : 'wipe');
 }
 </script>
 </body>

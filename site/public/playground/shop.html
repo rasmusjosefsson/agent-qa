@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daybreak Coffee</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#29241e;background:#fcfaf5;font:15px system-ui}
+main{max-width:680px;margin:auto;padding:0 6% 20px}
+header,footer{display:flex;align-items:center;justify-content:space-between}
+header{height:60px;border-bottom:1px solid #dedacc;font-size:13px}
+b{font:italic bold 26px Georgia;letter-spacing:-1px}
+article{display:flex;gap:6%;align-items:center;height:244px}
+figure{margin:0;background:#eee7d9;width:42%;height:194px;border-radius:8px;display:grid;place-items:center}
+.bag{width:93px;height:135px;background:linear-gradient(100deg,#0002,transparent 11% 85%,#0002),var(--color,#f87c45);transform:rotate(-8deg);box-shadow:6px 12px 12px #64310f33;text-align:center;padding:22px 0;clip-path:polygon(2% 0,98% 0,94% 19%,100% 100%,0 100%,6% 19%)}
+.bag:before{content:"";position:absolute;inset:5px 0 auto;height:5px;border-block:1px solid #0002}
+.bag b{font-size:19px}
+.sun{display:block;width:52px;height:38px;margin:12px auto;background:repeating-linear-gradient(#36261e 0 4px,transparent 4px 6px);border-radius:50% 50% 0 0}
+small{font:600 10px monospace;letter-spacing:1.5px}
+h1{font:normal clamp(23px,5vw,36px) Georgia;letter-spacing:-1px;margin:8px 0}
+p{margin:0 0 16px;font-size:13px}
+button{background:#262a21;color:white;border:0;border-radius:7px;padding:13px 18px;font:600 14px system-ui;cursor:pointer}
+button:hover,button:focus{background:#475a39}
+footer{border-top:1px solid #dedacc;padding-top:16px;gap:10px}
+[role=status]{font-size:14px;color:#206142}
+[role=alert]{color:#a33619}
+[hidden]{display:none}
+@media(max-width:420px){main{padding:0 4%}article{gap:4%}figure{width:38%}.bag{scale:.86}button{padding:12px}footer{font-size:13px}}
+@media(max-width:750px){
+ .bag b{font-size:16px}
+}
+@media(max-height:300px){
+ header{height:40px}header b{font-size:21px}article{height:148px}figure{height:126px}
+ .bag{scale:.75}footer{padding-top:10px}p{margin-bottom:6px}h1{font-size:21px}
+}
+</style>
+<main>
+<header><b>Daybreak</b><span id="cart">Cart (0)</span></header>
+<article>
+<figure aria-hidden="true"><div class="bag"><b>Daybreak</b><span class="sun"></span></div></figure>
+<div><small>WHOLE BEAN · 250 G</small><h1>Morning Blend</h1><p>Milk chocolate, toasted almond</p><strong>$18.00</strong></div>
+</article>
+<footer><span id="summary">Free shipping</span><button>Add to cart</button></footer>
+</main>
+<script>
+const version=new URLSearchParams(location.search).get('version')
+const button=document.querySelector('button')
+const summary=document.querySelector('#summary')
+let added=false
+button.onclick=()=>{
+ if(!added){
+   added=true
+   document.querySelector('#cart').textContent='Cart (1)'
+   summary.textContent='1 bag · $18.00'
+   button.textContent=version==='rename'?'Place order':'Checkout'
+   return
+ }
+ const failed=version==='broken'
+ summary.setAttribute('role',failed?'alert':'status')
+ summary.textContent=failed?'Payment failed. Your cart is unchanged.':'Order confirmed'
+ summary.setAttribute('aria-label',summary.textContent)
+ if(!failed)document.querySelector('#cart').textContent='Cart (0)'
+ button.hidden=true
+}
+</script>
+</html>

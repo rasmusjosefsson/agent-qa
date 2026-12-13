@@ -1,0 +1,86 @@
+{
+  "env": {
+    "open": [
+      {
+        "kind": "fresh"
+      }
+    ]
+  },
+  "id": "s-2026-12-13T12-39-50-415Z__7ca7e349",
+  "intent": "Buy one bag of Morning Blend and verify the order",
+  "producedBy": {
+    "producedAt": "2026-12-13T12:40:11.350Z",
+    "producer": "agent-recorder",
+    "recordedAt": "2026-12-13T12:39:50.417Z"
+  },
+  "schema": "scenario/2",
+  "steps": [
+    {
+      "id": "s0",
+      "intent": "Open the store",
+      "kind": "do",
+      "value": {
+        "from": "literal",
+        "literal": "http://127.0.0.1:4182/shop.html"
+      },
+      "verb": "goto"
+    },
+    {
+      "id": "s1",
+      "intent": "Add one bag",
+      "kind": "do",
+      "on": {
+        "name": "Add to cart",
+        "role": "button"
+      },
+      "verb": "click"
+    },
+    {
+      "id": "s2",
+      "intent": "Submit the order",
+      "kind": "do",
+      "on": {
+        "name": "Checkout",
+        "role": "button"
+      },
+      "verb": "click"
+    },
+    {
+      "claim": {
+        "predicate": "isVisible",
+        "subject": {
+          "element": {
+            "name": "Order confirmed",
+            "role": "status"
+          }
+        }
+      },
+      "id": "s3",
+      "intent": "Verify the order",
+      "kind": "check"
+    },
+    {
+      "claim": {
+        "predicate": "matches",
+        "subject": {
+          "url": true
+        },
+        "value": "^http://127\\.0\\.0\\.1:4182/shop\\.html([?#].*)?$"
+      },
+      "id": "s4",
+      "intent": "landed on http://127.0.0.1:4182/shop.html",
+      "kind": "check"
+    },
+    {
+      "claim": {
+        "predicate": "notExists",
+        "subject": {
+          "pageError": true
+        }
+      },
+      "id": "s5",
+      "intent": "page raised no uncaught exceptions",
+      "kind": "check"
+    }
+  ]
+}
