@@ -1,0 +1,12 @@
+{"idx":1,"total":6,"id":"s0","intent":"Open the store","kind":"do:goto","status":"running"}
+{"idx":1,"total":6,"id":"s0","intent":"Open the store","kind":"do:goto","status":"pass","ms":1571,"screenshot":"screenshots/s0.png","snapshot":"snapshots/s0.txt"}
+{"idx":2,"total":6,"id":"s1","intent":"Add one bag","kind":"do:click","status":"running"}
+{"idx":2,"total":6,"id":"s1","intent":"Add one bag","kind":"do:click","status":"pass","ms":871,"screenshot":"screenshots/s1.png","snapshot":"snapshots/s1.txt"}
+{"idx":3,"total":6,"id":"s2","intent":"Submit the order","kind":"do:click","status":"running"}
+{"idx":3,"total":6,"id":"s2","intent":"Submit the order","kind":"do:click","status":"pass","ms":874,"screenshot":"screenshots/s2.png","snapshot":"snapshots/s2.txt"}
+{"idx":4,"total":6,"id":"s3","intent":"Verify the order","kind":"check","status":"running"}
+{"idx":4,"total":6,"id":"s3","intent":"Verify the order","kind":"check","status":"pass","ms":102,"screenshot":"screenshots/s3.png","snapshot":"snapshots/s3.txt"}
+{"idx":5,"total":6,"id":"s4","intent":"landed on http://127.0.0.1:4182/shop.html","kind":"check","status":"running"}
+{"idx":5,"total":6,"id":"s4","intent":"landed on http://127.0.0.1:4182/shop.html","kind":"check","status":"pass","ms":213,"screenshot":"screenshots/s4.png","snapshot":"snapshots/s4.txt"}
+{"idx":6,"total":6,"id":"s5","intent":"page raised no uncaught exceptions","kind":"check","status":"running"}
+{"idx":6,"total":6,"id":"s5","intent":"page raised no uncaught exceptions","kind":"check","status":"pass","ms":106,"screenshot":"screenshots/s5.png","snapshot":"snapshots/s5.txt"}

@@ -17,6 +17,8 @@ add for your target app.
 **Docs site:** https://rasmusjosefsson.github.io/agent-qa/ ·
 **npm:** https://www.npmjs.com/package/@rasmusjosefsson/agent-qa
 
+[Try the interactive playground](https://rasmusjosefsson.github.io/agent-qa/#playground) in your browser without installing anything.
+
 ## Install
 
 Node.js 24 or newer. The bundled `agent-browser` package sets `engines.node` to `>=24`.
@@ -82,10 +84,8 @@ agent-qa start "open the homepage and check the URL"
 # 2. Drive the page
 agent-qa record-step do '{"intent":"land","verb":"goto",
   "value":{"from":"literal","literal":"https://example.com/"}}'
-agent-qa fill-unique Email --template 'qa-{{vars._unique}}@example.com'
-agent-qa smart-click "Save"
 agent-qa record-step check '{"intent":"url is set",
-  "claim":{"subject":{"url":true},"predicate":"exists"}}'
+  "claim":{"subject":{"url":true},"predicate":"contains","value":"example.com"}}'
 
 # 3. Inspect the buffer + flush to scenario.json
 agent-qa verify

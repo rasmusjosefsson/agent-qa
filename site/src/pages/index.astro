@@ -4,6 +4,7 @@ import "@fontsource-variable/geist-mono"
 import "../styles/tokens.css"
 import "../styles/diagrams.css"
 import { loop as loopDiagram } from "../../scripts/diagrams.mjs"
+import Playground from "../components/Playground.astro"
 import logo from "../assets/logo.svg?raw"
 import logoLight from "../assets/logo-light.svg?raw"
 import iconCompare from "../assets/icons/diff-frames.svg?raw"
@@ -90,6 +91,7 @@ const tree = [
         <nav class="nav-links" aria-label="Primary">
           <a href={to("docs/quickstart/")}>Quickstart</a>
           <a href={to("play/")}>Demo</a>
+          <a href="#playground">Playground</a>
           <a href={to("docs/overview/")}>Docs</a>
           <a href={to("docs/verbs/")}>Reference</a>
         </nav>
@@ -130,8 +132,8 @@ const tree = [
                 <span class="copied">Copied</span>
               </button>
             </div>
-            <a class="btn btn-ghost" href={to("docs/overview/")}>
-              How it works
+            <a class="btn btn-primary" href="#playground">
+              Try the playground
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
           </div>
@@ -184,6 +186,8 @@ const tree = [
           </div>
         </div>
       </section>
+
+      <Playground />
 
       <section class="agents wrap" aria-label="Works with your coding agent">
         <p>Your coding agent already knows how to use it. The discovery stub works with</p>
@@ -428,6 +432,7 @@ auth = <span class="s">"./plugins/acme-auth/agent-qa-plugin-acme-auth"</span>
         <nav aria-label="Footer">
           <a href={to("docs/quickstart/")}>Quickstart</a>
           <a href={to("play/")}>Demo</a>
+          <a href="#playground">Playground</a>
           <a href={to("docs/overview/")}>How it works</a>
           <a href={to("docs/plugins/")}>Plugins</a>
           <a href={to("docs/surfaces/")}>Surfaces</a>
